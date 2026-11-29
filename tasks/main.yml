@@ -23,15 +23,16 @@
     mode: "0644"
   notify: Restart unbound
 
-- name: Check the full Unbound configuration
-  ansible.builtin.command: unbound-checkconf
-  changed_when: false
-
+# On Debian/Ubuntu the first start also creates the DNSSEC root key the config refers to.
 - name: Enable and start Unbound
   ansible.builtin.service:
     name: unbound
     state: started
     enabled: true
+
+- name: Check the full Unbound configuration
+  ansible.builtin.command: unbound-checkconf
+  changed_when: false
 
 - name: Apply a changed configuration before the resolver points at it
   ansible.builtin.meta: flush_handlers
