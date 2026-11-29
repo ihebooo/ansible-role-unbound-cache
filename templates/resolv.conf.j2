@@ -1,0 +1,9 @@
+# {{ ansible_managed }}
+# Queries go to the local Unbound cache (role unbound_cache).
+nameserver 127.0.0.1
+{% if unbound_cache_search_domains %}
+search {{ unbound_cache_search_domains | join(' ') }}
+{% endif %}
+{% if unbound_cache_resolv_options %}
+options {{ unbound_cache_resolv_options | join(' ') }}
+{% endif %}

@@ -1,0 +1,64 @@
+---
+- name: Read the state of the network services
+  ansible.builtin.service_facts:
+
+- name: Decide who owns name resolution on this host
+  ansible.builtin.set_fact:
+    unbound_cache_resolver_owner: >-
+      {{ 'systemd-resolved' if (ansible_facts.services['systemd-resolved.service'].state | default('')) == 'running'
+         else 'NetworkManager' if (ansible_facts.services['NetworkManager.service'].state | default('')) == 'running'
+         else 'file' }}
+
+- name: Show the resolver owner
+  ansible.builtin.debug:
+    msg: "Resolver managed through: {{ unbound_cache_resolver_owner }}"
+
+# systemd-resolved keeps its stub (127.0.0.53) and forwards everything to the cache.
+- name: Send systemd-resolved queries to the cache
+  when: unbound_cache_resolver_owner == 'systemd-resolved'
+  block:
+    - name: Create the systemd-resolved drop-in directory
+      ansible.builtin.file:
+        path: /etc/systemd/resolved.conf.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Use 127.0.0.1 as the only DNS server
+      ansible.builtin.copy:
+        dest: /etc/systemd/resolved.conf.d/unbound-cache.conf
+        content: |
+          # {{ ansible_managed }}
+          [Resolve]
+          DNS=127.0.0.1
+          Domains=~.
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart systemd-resolved
+
+# NetworkManager would rewrite /etc/resolv.conf on every DHCP renewal or link change.
+- name: Stop NetworkManager from writing /etc/resolv.conf
+  when: unbound_cache_resolver_owner == 'NetworkManager'
+  ansible.builtin.copy:
+    dest: /etc/NetworkManager/conf.d/90-unbound-cache.conf
+    content: |
+      # {{ ansible_managed }}
+      [main]
+      dns=none
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload NetworkManager
+
+- name: Write /etc/resolv.conf
+  when: unbound_cache_resolver_owner != 'systemd-resolved'
+  ansible.builtin.template:
+    src: resolv.conf.j2
+    dest: /etc/resolv.conf
+    owner: root
+    group: root
+    mode: "0644"
+    follow: false
+    unsafe_writes: true   # inside containers /etc/resolv.conf is a bind mount

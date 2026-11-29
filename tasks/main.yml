@@ -1,0 +1,41 @@
+---
+- name: Check the role variables
+  ansible.builtin.assert:
+    that:
+      - unbound_cache_upstreams | length > 0
+      - ansible_facts['os_family'] in unbound_cache_conf_dir_by_family
+    fail_msg: >-
+      Set unbound_cache_upstreams to your DNS servers. Supported OS families:
+      {{ unbound_cache_conf_dir_by_family.keys() | join(', ') }}.
+    quiet: true
+
+- name: Install Unbound
+  ansible.builtin.package:
+    name: unbound
+    state: present
+
+- name: Write the cache configuration
+  ansible.builtin.template:
+    src: local-cache.conf.j2
+    dest: "{{ unbound_cache_conf_dir_by_family[ansible_facts['os_family']] }}/local-cache.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart unbound
+
+- name: Check the full Unbound configuration
+  ansible.builtin.command: unbound-checkconf
+  changed_when: false
+
+- name: Enable and start Unbound
+  ansible.builtin.service:
+    name: unbound
+    state: started
+    enabled: true
+
+- name: Apply a changed configuration before the resolver points at it
+  ansible.builtin.meta: flush_handlers
+
+- name: Point the host resolver at the cache
+  ansible.builtin.include_tasks: resolver.yml
+  when: unbound_cache_manage_resolver | bool

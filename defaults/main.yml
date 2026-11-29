@@ -1,0 +1,30 @@
+---
+# Upstream DNS servers the cache forwards to (required). Usually your company / provider DNS.
+unbound_cache_upstreams: []
+
+# Domains that must go to other servers, e.g. internal zones:
+#   - name: corp.example.com
+#     servers: [192.0.2.53, 192.0.2.54]
+unbound_cache_forward_zones: []
+
+# Where the cache listens. Keep it on localhost unless other hosts should use it.
+unbound_cache_listen: [127.0.0.1]
+unbound_cache_allow: [127.0.0.0/8]
+
+# Cache tuning. A minimum TTL absorbs the "TTL 0 / 5 s" records that cause most repeat lookups.
+unbound_cache_min_ttl: 60
+unbound_cache_max_ttl: 86400
+unbound_cache_prefetch: true          # refresh popular records before they expire
+unbound_cache_serve_expired: true     # answer from cache for a short time if upstream is down
+unbound_cache_msg_size: 32m
+unbound_cache_rrset_size: 64m
+
+# DNSSEC validation. Off by default: forwarders inside companies often serve unsigned
+# internal zones that a validating resolver would reject.
+unbound_cache_dnssec: false
+
+# Make the host use the cache: NetworkManager (dns=none + /etc/resolv.conf),
+# systemd-resolved (DNS=127.0.0.1), or a plain /etc/resolv.conf.
+unbound_cache_manage_resolver: true
+unbound_cache_resolv_options: [timeout:1, attempts:3]
+unbound_cache_search_domains: []

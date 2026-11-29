@@ -1,0 +1,5 @@
+---
+# Directory the distribution's unbound.conf includes *.conf from.
+unbound_cache_conf_dir_by_family:
+  RedHat: /etc/unbound/conf.d
+  Debian: /etc/unbound/unbound.conf.d

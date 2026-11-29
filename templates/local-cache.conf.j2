@@ -1,0 +1,35 @@
+# {{ ansible_managed }}
+# Local DNS cache (role unbound_cache, https://github.com/ihebooo/ansible-role-unbound-cache)
+server:
+{% for addr in unbound_cache_listen %}
+    interface: {{ addr }}
+{% endfor %}
+{% for net in unbound_cache_allow %}
+    access-control: {{ net }} allow
+{% endfor %}
+    cache-min-ttl: {{ unbound_cache_min_ttl }}
+    cache-max-ttl: {{ unbound_cache_max_ttl }}
+    prefetch: {{ 'yes' if unbound_cache_prefetch else 'no' }}
+    serve-expired: {{ 'yes' if unbound_cache_serve_expired else 'no' }}
+    msg-cache-size: {{ unbound_cache_msg_size }}
+    rrset-cache-size: {{ unbound_cache_rrset_size }}
+{% if not unbound_cache_dnssec %}
+    module-config: "iterator"
+{% endif %}
+{% for zone in unbound_cache_forward_zones %}
+    domain-insecure: "{{ zone.name }}"
+{% endfor %}
+
+{% for zone in unbound_cache_forward_zones %}
+forward-zone:
+    name: "{{ zone.name }}"
+{% for server in zone.servers %}
+    forward-addr: {{ server }}
+{% endfor %}
+
+{% endfor %}
+forward-zone:
+    name: "."
+{% for server in unbound_cache_upstreams %}
+    forward-addr: {{ server }}
+{% endfor %}

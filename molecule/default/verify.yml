@@ -1,0 +1,59 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  tasks:
+    - name: Unbound is running and enabled
+      ansible.builtin.service_facts:
+
+    - name: Check the service state
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.services['unbound.service'].state == 'running'
+          - ansible_facts.services['unbound.service'].status == 'enabled'
+
+    - name: The cache answers on 127.0.0.1
+      ansible.builtin.command: dig @127.0.0.1 example.com A +short +tries=3 +time=3
+      register: direct
+      changed_when: false
+      failed_when: direct.stdout_lines | length == 0
+
+    - name: The forward zone is used
+      ansible.builtin.command: dig @127.0.0.1 example.org A +short +tries=3 +time=3
+      register: zone
+      changed_when: false
+      failed_when: zone.stdout_lines | length == 0
+
+    - name: The host resolver goes through the cache (getent uses /etc/resolv.conf or systemd-resolved)
+      ansible.builtin.command: getent ahostsv4 example.com
+      register: system
+      changed_when: false
+
+    - name: Read /etc/resolv.conf
+      ansible.builtin.slurp:
+        src: /etc/resolv.conf
+      register: resolv
+
+    - name: resolv.conf points at the cache (or at the systemd-resolved stub that forwards to it)
+      ansible.builtin.assert:
+        that: >-
+          'nameserver 127.0.0.1' in (resolv.content | b64decode)
+          or 'nameserver 127.0.0.53' in (resolv.content | b64decode)
+
+    - name: A second lookup is a cache hit
+      ansible.builtin.shell: |
+        set -o pipefail
+        dig @127.0.0.1 example.com A +short >/dev/null
+        unbound-control stats_noreset | awk -F= '/^total.num.cachehits=/ {print $2}'
+      args:
+        executable: /bin/bash
+      register: hits
+      changed_when: false
+      failed_when: (hits.stdout | int) < 1
+
+    - name: Report
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: example.com -> {{ direct.stdout_lines | join(', ') }};
+          example.org via forward zone -> {{ zone.stdout_lines | join(', ') }};
+          cache hits: {{ hits.stdout }}

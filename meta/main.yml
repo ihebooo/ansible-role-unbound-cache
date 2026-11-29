@@ -1,0 +1,17 @@
+---
+galaxy_info:
+  role_name: unbound_cache
+  namespace: ihebooo
+  author: Iheb Mahmoudi
+  description: Local caching DNS resolver with Unbound, so busy servers stop flooding the central DNS
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: EL
+      versions: ["8", "9"]
+    - name: Debian
+      versions: [bookworm]
+    - name: Ubuntu
+      versions: [noble]
+  galaxy_tags: [dns, unbound, cache, resolver, networking]
+dependencies: []

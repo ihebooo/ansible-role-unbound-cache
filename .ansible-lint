@@ -1,0 +1,5 @@
+---
+exclude_paths:
+  - .github/
+skip_list:
+  - role-name[path]   # the repo directory is ansible-role-unbound-cache, the role is unbound_cache
