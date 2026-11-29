@@ -34,7 +34,7 @@
         src: /etc/resolv.conf
       register: resolv
 
-    - name: resolv.conf points at the cache (or at the systemd-resolved stub that forwards to it)
+    - name: The resolv.conf file points at the cache (or at the systemd-resolved stub that forwards to it)
       ansible.builtin.assert:
         that: >-
           'nameserver 127.0.0.1' in (resolv.content | b64decode)
